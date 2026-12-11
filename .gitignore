@@ -1,0 +1,6 @@
+/storage/uploads/*
+!/storage/uploads/.htaccess
+/backup-sebelum-mvc.zip
+/hapus-file-lama.bat
+.DS_Store
+Thumbs.db

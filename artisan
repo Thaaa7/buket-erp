@@ -1,0 +1,38 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+/*
+ * Perintah CLI sederhana ala Laravel untuk Buket ERP (proyek ini bukan Laravel).
+ * Pemakaian: php artisan serve [--host=127.0.0.1] [--port=8000]
+ */
+if (PHP_SAPI !== 'cli') exit;
+
+$args = array_slice($argv, 1);
+$command = $args[0] ?? 'list';
+
+if ($command !== 'serve') {
+    echo "Buket ERP\n\nPerintah yang tersedia:\n  serve   Jalankan server lokal (opsi: --host=127.0.0.1 --port=8000)\n";
+    exit($command === 'list' ? 0 : 1);
+}
+
+$options = ['host' => '127.0.0.1', 'port' => '8000'];
+for ($i = 1; $i < count($args); $i++) {
+    if (preg_match('/^--(host|port)=(.+)$/', $args[$i], $m)) $options[$m[1]] = $m[2];
+    elseif (preg_match('/^--(host|port)$/', $args[$i], $m) && isset($args[$i + 1])) $options[$m[1]] = $args[++$i];
+}
+$host = $options['host'];
+$port = (int)$options['port'];
+if ($port < 1 || $port > 65535) { fwrite(STDERR, "Port tidak valid: {$options['port']}\n"); exit(1); }
+
+// Seperti Laravel: jika port sudah dipakai, coba port berikutnya.
+$checkHost = $host === '0.0.0.0' ? '127.0.0.1' : $host;
+for ($tries = 0; $tries < 10; $tries++, $port++) {
+    $socket = @fsockopen($checkHost, $port, $errno, $errstr, 0.2);
+    if (!$socket) break;
+    fclose($socket);
+}
+
+echo "\n  Buket ERP berjalan di http://{$host}:{$port}\n  Tekan Ctrl+C untuk berhenti.\n\n";
+$base = __DIR__;
+passthru(escapeshellarg(PHP_BINARY).' -S '.escapeshellarg("{$host}:{$port}").' -t '.escapeshellarg($base).' '.escapeshellarg($base.DIRECTORY_SEPARATOR.'server.php'), $code);
+exit($code);

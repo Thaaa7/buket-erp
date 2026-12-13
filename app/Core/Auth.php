@@ -4,7 +4,7 @@ final class Auth
 {
     public static function user(): ?array { return isset($_SESSION['user']) && is_array($_SESSION['user']) ? $_SESSION['user'] : null; }
     public static function login(PDO $pdo, string $identity, string $password): bool {
-        $stmt = $pdo->prepare('SELECT id,name,email,password_hash,role,is_active FROM users WHERE email = ? OR name = ? LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id,name,email,password_hash,role,is_active FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1');
         $stmt->execute([$identity, $identity]);
         $user = $stmt->fetch();
         if (!$user || !(int)$user['is_active'] || !password_verify($password, $user['password_hash'])) return false;

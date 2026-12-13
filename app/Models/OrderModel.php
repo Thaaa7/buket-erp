@@ -113,7 +113,7 @@ final class OrderModel
                 ->execute(['Pembayaran pesanan '.$payment['order_number'],$payment['amount'],$paymentId,$financeUserId]);
             $sum=query_one($pdo,"SELECT COALESCE(SUM(amount),0) paid FROM payments WHERE order_id=? AND status='verified' AND payment_type<>'refund'",[$orderId]);
             $paid=(float)$sum['paid']; $paymentStatus=$paid+0.0001 >= (float)$payment['total_amount']?'paid':'dp';
-            $pdo->prepare('UPDATE orders SET payment_status=?,order_status=IF(order_status=\'pending_payment\',\'waiting_production\',order_status),confirmed_at=IF(confirmed_at IS NULL,NOW(),confirmed_at) WHERE id=?')
+            $pdo->prepare('UPDATE orders SET payment_status=?,order_status=CASE WHEN order_status=\'pending_payment\' THEN \'waiting_production\' ELSE order_status END,confirmed_at=COALESCE(confirmed_at,LOCALTIMESTAMP) WHERE id=?')
                 ->execute([$paymentStatus,$orderId]);
             if($payment['order_status']==='pending_payment') {
                 $items=query_all($pdo,'SELECT id FROM order_items WHERE order_id=?',[$orderId]);
@@ -131,7 +131,7 @@ final class OrderModel
         try {
             $p=query_one($pdo,"SELECT p.*,o.order_status FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.id=? AND p.status='pending' FOR UPDATE",[$paymentId]);
             if(!$p) throw new RuntimeException('Pembayaran sudah diproses atau tidak ditemukan.');
-            $pdo->prepare("UPDATE payments SET status='rejected',verified_by=?,verified_at=NOW(),notes=CONCAT(COALESCE(notes,''),' | Ditolak: ',?) WHERE id=?")
+            $pdo->prepare("UPDATE payments SET status='rejected',verified_by=?,verified_at=NOW(),notes=CONCAT(COALESCE(notes,''),' | Ditolak: ',CAST(? AS TEXT)) WHERE id=?")
                 ->execute([$userId,$reason,$paymentId]);
             if(in_array($p['payment_type'],['dp','full'],true) && $p['order_status']==='pending_payment') {
                 // Pembayaran awal ditolak: pesanan batal dan bunga yang sudah dipesan kembali ke stok bebas.

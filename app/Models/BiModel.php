@@ -37,8 +37,8 @@ final class BiModel
     public static function monthlyTrend(PDO $pdo, int $months = 6): array
     {
         $start = date('Y-m-01', strtotime('-'.($months - 1).' months'));
-        $sales = query_all($pdo, "SELECT DATE_FORMAT(created_at,'%Y-%m') ym,SUM(total_amount) v,COUNT(*) n FROM orders WHERE order_status NOT IN ('cancelled','pending_payment') AND created_at >= ? GROUP BY ym", [$start]);
-        $cash = query_all($pdo, "SELECT DATE_FORMAT(verified_at,'%Y-%m') ym,SUM(amount) v FROM payments WHERE status='verified' AND payment_type<>'refund' AND verified_at >= ? GROUP BY ym", [$start]);
+        $sales = query_all($pdo, "SELECT TO_CHAR(created_at,'YYYY-MM') ym,SUM(total_amount) v,COUNT(*) n FROM orders WHERE order_status NOT IN ('cancelled','pending_payment') AND created_at >= ? GROUP BY ym", [$start]);
+        $cash = query_all($pdo, "SELECT TO_CHAR(verified_at,'YYYY-MM') ym,SUM(amount) v FROM payments WHERE status='verified' AND payment_type<>'refund' AND verified_at >= ? GROUP BY ym", [$start]);
         $out = [];
         for ($i = 0; $i < $months; $i++) { $ym = date('Y-m', strtotime($start.' +'.$i.' months')); $out[$ym] = ['label'=>date('M y', strtotime($ym.'-01')),'sales'=>0.0,'orders'=>0,'cash'=>0.0]; }
         foreach ($sales as $s) if (isset($out[$s['ym']])) { $out[$s['ym']]['sales'] = (float)$s['v']; $out[$s['ym']]['orders'] = (int)$s['n']; }

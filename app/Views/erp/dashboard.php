@@ -1,7 +1,7 @@
 <?php
 $role=$user['role'];
 $counts=[
- 'orders'=>(int)(query_one($pdo,"SELECT COUNT(*) c FROM orders WHERE DATE(created_at)=CURDATE() AND order_status<>'cancelled'")['c']??0),
+ 'orders'=>(int)(query_one($pdo,"SELECT COUNT(*) c FROM orders WHERE DATE(created_at)=CURRENT_DATE AND order_status<>'cancelled'")['c']??0),
  'waiting'=>(int)(query_one($pdo,"SELECT COUNT(*) c FROM work_orders WHERE status='waiting'")['c']??0),
  'production'=>(int)(query_one($pdo,"SELECT COUNT(*) c FROM work_orders WHERE status IN ('assembling','rework')")['c']??0),
  'low'=>(int)(query_one($pdo,"SELECT COUNT(*) c FROM materials m WHERE is_active=1 AND physical_stock-COALESCE((SELECT SUM(r.quantity) FROM stock_reservations r WHERE r.material_id=m.id AND r.status='active'),0)<=min_stock")['c']??0),
@@ -13,7 +13,7 @@ if($financial) {
  $expenses=(float)(query_one($pdo,'SELECT COALESCE(SUM(amount),0) v FROM expenses')['v']??0);
  $supplierPaid=(float)(query_one($pdo,'SELECT COALESCE(SUM(paid_amount),0) v FROM supplier_bills')['v']??0);
  $gross=$revenue-$cogs; $net=$gross-$expenses;
- $days=query_all($pdo,"SELECT DATE_FORMAT(created_at,'%a') label, DATE(created_at) d, COALESCE(SUM(total_amount),0) v FROM orders WHERE created_at>=DATE_SUB(CURDATE(),INTERVAL 6 DAY) AND order_status NOT IN ('cancelled','pending_payment','stock_issue') GROUP BY DATE(created_at),DATE_FORMAT(created_at,'%a') ORDER BY DATE(created_at)");
+ $days=query_all($pdo,"SELECT TO_CHAR(DATE(created_at),'Dy') label, DATE(created_at) d, COALESCE(SUM(total_amount),0) v FROM orders WHERE created_at>=CURRENT_DATE - INTERVAL '6 days' AND order_status NOT IN ('cancelled','pending_payment','stock_issue') GROUP BY DATE(created_at) ORDER BY DATE(created_at)");
  $dayValues=[]; foreach($days as $d) $dayValues[$d['d']] = (float)$d['v'];
  $chart=[]; for($i=6;$i>=0;$i--){$d=date('Y-m-d',strtotime('-'.$i.' days'));$chart[]=['label'=>date('D',strtotime($d)),'value'=>$dayValues[$d]??0];}
  $maxChart=max(1,max(array_column($chart,'value')));

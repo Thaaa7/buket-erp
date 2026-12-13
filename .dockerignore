@@ -1,0 +1,7 @@
+.git
+config/config.local.php
+backup-sebelum-mvc.zip
+*.bat
+tests
+storage/uploads/*
+!storage/uploads/.htaccess

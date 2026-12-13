@@ -1,4 +1,4 @@
-# Buket ERP — PHP + MySQL (MVC) dengan modul ERP, SCM, CRM, BI, DSS
+# Buket ERP — PHP + PostgreSQL/Supabase (MVC) dengan modul ERP, SCM, CRM, BI, DSS
 
 Aplikasi ERP web MVP untuk UMKM buket bunga, berdasarkan PRD dan diagram **Buket Order-to-Payment Workflow** yang disediakan. Aplikasi dibuat tanpa framework agar mudah dijalankan melalui Laragon/XAMPP dan dapat dikembangkan lebih lanjut.
 
@@ -62,27 +62,66 @@ Alur request: `index.php` → `Router` → `Controller` → `Model` → `View`.
 
 Lihat kolom *Direservasi* dan *Stok bebas* di menu Stok & Mutasi.
 
-## Memperbarui database yang sudah ada
-
-Tidak perlu impor ulang. Saat aplikasi dibuka, tabel baru `customer_interactions` dibuat otomatis dari `database/migrations/` tanpa menghapus data. Jika koneksi gagal, aplikasi menampilkan penyebab dan cara memperbaikinya (database belum diimpor, password salah, MySQL belum jalan, atau `pdo_mysql` nonaktif).
-
 ## Kebutuhan
 
-- PHP 8.1 atau lebih baru, dengan ekstensi `pdo_mysql` dan `fileinfo` aktif.
-- MySQL 8.0+ atau MariaDB 10.5+.
-- Apache (disarankan Laragon atau XAMPP).
+- PHP 8.1 atau lebih baru dengan ekstensi `pdo_pgsql`, `pgsql`, dan `fileinfo` aktif (Laragon: Menu → PHP → Extensions).
+- Database PostgreSQL di **Supabase** (paket gratis cukup).
+- **ngrok** untuk membuka aplikasi ke internet.
 
-## Instalasi menggunakan Laragon (Windows)
+## 1. Siapkan database di Supabase
 
-1. Ekstrak folder `buket-erp` ke `C:\laragon\www\buket-erp`.
-2. Jalankan **Apache** dan **MySQL** dari Laragon.
-3. Buka `http://localhost/phpmyadmin`.
-4. Pilih tab **Import**, lalu impor `database/buket_erp_full.sql` satu kali. Alternatifnya, impor `database/schema.sql` kemudian `database/seed.sql`.
-   - File setup membuat database `buket_erp`, seluruh tabel, akun demo, dan contoh master data.
-   - **Peringatan:** file setup menghapus dan membuat ulang tabel aplikasi; jangan impor ulang pada database aktif yang datanya ingin dipertahankan.
-5. Buka `config/config.php`. Konfigurasi default menggunakan `127.0.0.1:3306`, database `buket_erp`, user `root`, dan password kosong. Ubah sesuai konfigurasi MySQL lokalmu.
-6. Pastikan ekstensi `pdo_mysql` aktif di PHP Laragon. Kamu bisa mengeceknya lewat `php -m` di terminal Laragon.
-7. Akses `http://localhost/buket-erp/`.
+1. Daftar di https://supabase.com → **New project**. Pilih region **Southeast Asia (Singapore)** dan catat **Database Password**.
+2. Setelah project siap, buka **SQL Editor** → **New query**, tempel seluruh isi `database/buket_erp_full.sql`, lalu klik **Run**.
+   - File ini membuat semua tabel, akun demo, dan data contoh.
+   - **Peringatan:** file ini menghapus lalu membuat ulang tabel Buket ERP. Jangan jalankan lagi jika datanya ingin dipertahankan.
+3. Klik tombol **Connect** di bagian atas dashboard → pilih **Session pooler**. Gunakan Session pooler (port 5432), bukan *Direct connection*: koneksi langsung Supabase hanya lewat IPv6, sedangkan Session pooler bisa lewat IPv4 dan mendukung prepared statement.
+
+## 2. Hubungkan aplikasi
+
+1. Salin `config/config.local.example.php` menjadi `config/config.local.php`.
+2. Isi dari connection string Session pooler, misalnya
+   `postgresql://postgres.abcdefghij:[PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres`:
+   - `db_host` = `aws-1-ap-southeast-1.pooler.supabase.com`
+   - `db_user` = `postgres.abcdefghij`
+   - `db_pass` = password database
+3. `config/config.local.php` masuk `.gitignore`, jadi password tidak ikut ter-push ke GitHub.
+4. Aktifkan ekstensi `pdo_pgsql` dan `pgsql` di Laragon, lalu jalankan `php artisan serve` dan buka `http://127.0.0.1:8000`.
+
+Jika koneksi gagal, aplikasi menampilkan penyebab dan cara memperbaikinya (ekstensi belum aktif, password/username salah, host salah, atau tabel belum dibuat). Tabel modul CRM dibuat otomatis dari `database/migrations/` bila belum ada.
+
+## 3. Buka ke internet dengan ngrok
+
+1. Daftar di https://ngrok.com lalu salin **authtoken** dari dashboard ngrok.
+2. Instal dan daftarkan token (Command Prompt):
+   ```
+   winget install ngrok -s msstore
+   ngrok config add-authtoken TOKEN-KAMU
+   ```
+3. Jalankan aplikasi di satu jendela terminal, lalu ngrok di jendela kedua:
+   ```
+   php artisan serve
+   ngrok http 8000
+   ```
+4. Bagikan alamat `https://….ngrok-free.app` yang muncul di baris **Forwarding**. Alamat ini berubah setiap kali ngrok dijalankan ulang (paket gratis). Aplikasi hanya bisa diakses selama kedua terminal tetap terbuka dan laptop menyala.
+
+**Penting sebelum dibagikan:** alamat ngrok bisa dibuka siapa saja. Ganti kata sandi semua akun demo di menu **Pengguna** (login sebagai admin), karena kata sandi demo tercantum di README publik.
+
+## Hosting di Railway (online terus tanpa laptop)
+
+1. Push kode ke GitHub (repo ini sudah berisi `Dockerfile` yang dipakai Railway).
+2. Di https://railway.com: **New Project → Deploy from GitHub repo →** pilih `buket-erp`.
+3. Di service tersebut, buka **Variables** dan isi:
+   ```
+   BUKET_DB_HOST=aws-0-ap-northeast-2.pooler.supabase.com
+   BUKET_DB_PORT=5432
+   BUKET_DB_NAME=postgres
+   BUKET_DB_USER=postgres.PROJECT-REF
+   BUKET_DB_PASS=password-database-supabase
+   BUKET_DB_SSLMODE=require
+   ```
+4. **Settings → Networking → Generate Domain** untuk mendapat alamat `https://….up.railway.app`.
+
+Catatan: gambar referensi pesanan yang diunggah disimpan di disk container dan hilang saat redeploy; gunakan Railway Volume di `/app/storage/uploads` bila perlu disimpan permanen.
 
 ## Menjalankan tanpa Apache: `php artisan serve`
 
@@ -93,7 +132,7 @@ cd C:\laragon\www\buket-erp
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000`. Opsi: `--host=0.0.0.0` (agar bisa diakses dari HP di jaringan yang sama) dan `--port=8080`. Jika port sedang dipakai, port berikutnya dipilih otomatis. MySQL tetap harus berjalan (Start All di Laragon). Jalankan dari *Terminal* Laragon agar perintah `php` dikenali.
+Buka `http://127.0.0.1:8000`. Opsi: `--host=0.0.0.0` (agar bisa diakses dari HP di jaringan yang sama) dan `--port=8080`. Jika port sedang dipakai, port berikutnya dipilih otomatis. Jalankan dari *Terminal* Laragon agar perintah `php` dikenali.
 
 `server.php` menggantikan aturan `.htaccess` saat memakai server ini: hanya `public/` dan gambar di `storage/uploads/` yang bisa diakses langsung; `config/`, `database/`, `app/`, dan `tests/` ditolak.
 

@@ -2,7 +2,7 @@
 $customers=query_all($pdo,'SELECT id,name,phone FROM customers ORDER BY name');
 $products=query_all($pdo,'SELECT p.*, (SELECT COUNT(*) FROM product_bom b WHERE b.product_id=p.id) bom_count FROM products p WHERE p.is_active=1 ORDER BY name');
 $materials=query_all($pdo,"SELECT m.*,m.physical_stock-COALESCE((SELECT SUM(r.quantity) FROM stock_reservations r WHERE r.material_id=m.id AND r.status='active'),0) available FROM materials m WHERE m.is_active=1 ORDER BY name");
-$fees=query_all($pdo,'SELECT * FROM service_fees WHERE is_active=1 ORDER BY FIELD(size_key,\'S\',\'M\',\'L\',\'Vase\')');
+$fees=query_all($pdo,'SELECT * FROM service_fees WHERE is_active=1 ORDER BY ARRAY_POSITION(ARRAY[\'S\',\'M\',\'L\',\'Vase\']::varchar[],size_key)');
 ?>
 <div class="page-heading"><div><h2>Pesanan baru</h2><p>Susun pesanan katalog atau rakit buket kustom. Total harga dihitung dari master data dan stok divalidasi kembali saat Finance memverifikasi pembayaran.</p></div><div class="heading-actions"><a class="btn btn-outline" href="?page=orders">← Kembali ke pesanan</a></div></div>
 <div class="order-stepper"><div class="step active">01 · DETAIL PESANAN</div><div class="step active">02 · CEK STOK</div><div class="step">03 · VERIFIKASI FINANCE</div><div class="step">04 · PRODUKSI</div></div>

@@ -4,3 +4,4 @@
 /hapus-file-lama.bat
 .DS_Store
 Thumbs.db
+/config/config.local.php

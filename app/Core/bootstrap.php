@@ -8,7 +8,8 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('buket_erp_session');
     session_set_cookie_params([
         'httponly' => true,
-        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        // HTTPS langsung, atau lewat tunnel/proxy seperti ngrok yang meneruskan header X-Forwarded-Proto.
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
         'samesite' => 'Lax',
         'path' => '/',
     ]);

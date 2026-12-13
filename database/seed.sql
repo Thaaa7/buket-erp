@@ -1,4 +1,4 @@
-USE buket_erp;
+-- Data demo Buket ERP (PostgreSQL).
 INSERT INTO users (id,name,email,password_hash,role) VALUES
 (1,'Owner Administrator','admin@buket.local','$2y$12$zmK.nKvFOupH.K1fSvnN6ObD/0hnkAag4H7q788w8MG0pA1N0uE6K','admin'),
 (2,'Kasir Sales','sales@buket.local','$2y$12$.Z9gKKuafyIYpa3CB30yCOrXyi8GWIMCAuyaHMriQejBNTM4BqSHq','sales'),
@@ -18,7 +18,7 @@ INSERT INTO suppliers (id,name,contact_person,phone,email,address) VALUES
 INSERT INTO materials (id,sku,name,category,unit,purchase_price,sale_price,physical_stock,min_stock,is_perishable) VALUES
 (1,'FLW-ROS-WHT','Mawar Putih','flower','tangkai',4500,7000,80,15,1),
 (2,'FLW-ROS-RED','Mawar Merah','flower','tangkai',4500,7000,65,15,1),
-(3,'FLW-BABY','Baby\'s Breath','filler','tangkai',2500,4000,45,10,1),
+(3,'FLW-BABY','Baby''s Breath','filler','tangkai',2500,4000,45,10,1),
 (4,'FOL-EUC','Daun Eucalyptus','foliage','tangkai',1800,3000,35,8,1),
 (5,'WRP-KRAFT','Wrapping Kraft','wrapping','lembar',2500,4000,50,10,0),
 (6,'WRP-SMOKE','Cellophane Smoke Grey','wrapping','lembar',3000,5000,30,8,0),
@@ -48,3 +48,10 @@ INSERT INTO inventory_movements (material_id,movement_type,quantity,unit_cost,re
 (4,'opening',35,1800,'seed','Saldo awal demo',1),(5,'opening',50,2500,'seed','Saldo awal demo',1),(6,'opening',30,3000,'seed','Saldo awal demo',1),
 (7,'opening',100,1000,'seed','Saldo awal demo',1),(8,'opening',40,1500,'seed','Saldo awal demo',1),(9,'opening',12,12000,'seed','Saldo awal demo',1),
 (10,'opening',20,5000,'seed','Saldo awal demo',1),(11,'opening',10,8000,'seed','Saldo awal demo',1),(12,'opening',20,3000,'seed','Saldo awal demo',1),(13,'opening',16,7000,'seed','Saldo awal demo',1);
+
+-- Sinkronkan nomor ID otomatis setelah insert dengan ID eksplisit.
+SELECT setval(pg_get_serial_sequence('users','id'), COALESCE((SELECT MAX(id) FROM users),0)+1, false);
+SELECT setval(pg_get_serial_sequence('customers','id'), COALESCE((SELECT MAX(id) FROM customers),0)+1, false);
+SELECT setval(pg_get_serial_sequence('suppliers','id'), COALESCE((SELECT MAX(id) FROM suppliers),0)+1, false);
+SELECT setval(pg_get_serial_sequence('materials','id'), COALESCE((SELECT MAX(id) FROM materials),0)+1, false);
+SELECT setval(pg_get_serial_sequence('products','id'), COALESCE((SELECT MAX(id) FROM products),0)+1, false);

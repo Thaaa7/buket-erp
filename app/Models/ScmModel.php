@@ -15,9 +15,9 @@ final class ScmModel
     {
         $rows = query_all($pdo, "SELECT m.id,m.sku,m.name,m.unit,m.physical_stock,m.min_stock,m.purchase_price,m.is_perishable,
             COALESCE((SELECT SUM(r.quantity) FROM stock_reservations r WHERE r.material_id=m.id AND r.status='active'),0) AS reserved,
-            COALESCE((SELECT SUM(im.quantity) FROM inventory_movements im WHERE im.material_id=m.id AND im.movement_type IN ('production_use','waste') AND im.created_at >= NOW() - INTERVAL ? DAY),0) AS used,
+            COALESCE((SELECT SUM(im.quantity) FROM inventory_movements im WHERE im.material_id=m.id AND im.movement_type IN ('production_use','waste') AND im.created_at >= LOCALTIMESTAMP - CAST(? AS INTEGER) * INTERVAL '1 day'),0) AS used,
             COALESCE((SELECT SUM(poi.quantity_ordered) FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.purchase_order_id WHERE poi.material_id=m.id AND po.status='ordered'),0) AS on_order,
-            (SELECT AVG(TIMESTAMPDIFF(HOUR,po.ordered_at,po.received_at))/24 FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.purchase_order_id WHERE poi.material_id=m.id AND po.status='received') AS lead_days,
+            (SELECT AVG(EXTRACT(EPOCH FROM (po.received_at-po.ordered_at)))/86400 FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.purchase_order_id WHERE poi.material_id=m.id AND po.status='received') AS lead_days,
             (SELECT s.name FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.purchase_order_id JOIN suppliers s ON s.id=po.supplier_id WHERE poi.material_id=m.id ORDER BY po.ordered_at DESC LIMIT 1) AS last_supplier
             FROM materials m WHERE m.is_active=1", [self::USAGE_WINDOW_DAYS]);
         foreach ($rows as &$r) {
@@ -53,7 +53,7 @@ final class ScmModel
             COUNT(DISTINCT po.id) AS po_count,
             COUNT(DISTINCT CASE WHEN po.status='received' THEN po.id END) AS received_count,
             COALESCE(SUM(CASE WHEN po.status='received' THEN poi.quantity_received END)/NULLIF(SUM(CASE WHEN po.status='received' THEN poi.quantity_ordered END),0),0) AS fill_rate,
-            AVG(CASE WHEN po.status='received' THEN TIMESTAMPDIFF(HOUR,po.ordered_at,po.received_at)/24 END) AS avg_lead_days,
+            AVG(CASE WHEN po.status='received' THEN EXTRACT(EPOCH FROM (po.received_at-po.ordered_at))/86400 END) AS avg_lead_days,
             COALESCE(SUM(poi.quantity_received*poi.unit_cost),0) AS total_spend,
             COALESCE((SELECT SUM(b.amount-b.paid_amount) FROM supplier_bills b WHERE b.supplier_id=s.id AND b.status<>'paid'),0) AS outstanding
             FROM suppliers s
@@ -66,7 +66,7 @@ final class ScmModel
     public static function perishableBatches(PDO $pdo): array
     {
         return query_all($pdo, "SELECT b.id,b.batch_code,b.remaining_qty,b.unit_cost,b.received_at,m.name,m.unit,
-            TIMESTAMPDIFF(DAY,b.received_at,NOW()) AS age_days
+            FLOOR(EXTRACT(EPOCH FROM (LOCALTIMESTAMP-b.received_at))/86400)::int AS age_days
             FROM stock_batches b JOIN materials m ON m.id=b.material_id
             WHERE m.is_perishable=1 AND m.is_active=1 AND b.remaining_qty>0
             ORDER BY b.received_at ASC,b.id ASC");

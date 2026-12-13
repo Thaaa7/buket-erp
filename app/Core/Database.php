@@ -7,33 +7,42 @@ final class Database
     public static function connection(array $config): PDO
     {
         if (self::$pdo instanceof PDO) return self::$pdo;
-        if (!extension_loaded('pdo_mysql')) self::fail('Ekstensi PHP pdo_mysql belum aktif. Di Laragon: Menu → PHP → Extensions → centang pdo_mysql, lalu Reload Apache.');
-        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $config['db_host'], $config['db_port'], $config['db_name']);
+        if (!extension_loaded('pdo_pgsql')) self::fail('Ekstensi PHP pdo_pgsql belum aktif. Di Laragon: Menu → PHP → Extensions → centang pdo_pgsql (dan pgsql), lalu Reload Apache / jalankan ulang php artisan serve.');
+        if (str_contains((string)$config['db_pass'], 'PASSWORD-DATABASE-KAMU') || $config['db_pass'] === '') self::fail('Kredensial Supabase belum diisi. Salin config/config.local.example.php menjadi config/config.local.php lalu isi host, user, dan password dari Supabase (Connect → Session pooler).');
+        $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s;sslmode=%s', $config['db_host'], $config['db_port'], $config['db_name'], $config['db_sslmode']);
         try {
             self::$pdo = new PDO($dsn, $config['db_user'], $config['db_pass'], [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_TIMEOUT => 10,
             ]);
         } catch (PDOException $e) {
-            $hint = match ((int)$e->getCode()) {
-                1049 => 'Database "'.$config['db_name'].'" belum ada. Impor database/buket_erp_full.sql lewat phpMyAdmin/HeidiSQL.',
-                1045 => 'Username/password MySQL salah. Sesuaikan db_user dan db_pass di config/config.php.',
-                2002 => 'MySQL belum berjalan atau host/port salah. Klik "Start All" di Laragon, lalu cek db_host dan db_port.',
-                default => 'Periksa pengaturan di config/config.php.',
+            $msg = $e->getMessage();
+            $hint = match (true) {
+                str_contains($msg, 'password authentication failed') => 'Password database salah. Cek db_pass di config/config.local.php (password yang dibuat saat membuat project Supabase; bisa di-reset di Project Settings → Database).',
+                str_contains($msg, 'Tenant or user not found') => 'Username salah. Untuk Session pooler, db_user harus berbentuk postgres.PROJECT-REF (lihat connection string di Supabase → Connect → Session pooler).',
+                str_contains($msg, 'could not translate host name'), str_contains($msg, 'No such host') => 'Host database tidak ditemukan. Cek db_host dan koneksi internet.',
+                str_contains($msg, 'Network is unreachable'), str_contains($msg, 'timeout'), str_contains($msg, 'timed out') => 'Server database tidak bisa dijangkau. Pastikan memakai host Session pooler (…pooler.supabase.com, port 5432), bukan db.xxx.supabase.co yang hanya IPv6.',
+                default => 'Periksa pengaturan di config/config.local.php.',
             };
-            self::fail($hint, $e->getMessage());
+            self::fail($hint, $msg);
         }
-        self::$pdo->exec("SET time_zone = '+08:00'");
+        self::$pdo->exec("SET TIME ZONE 'Asia/Makassar'");
         self::ensureSchema(self::$pdo);
         return self::$pdo;
     }
 
-    /** Pastikan tabel modul baru ada (aman dijalankan berulang, tidak menghapus data). */
+    /** Pastikan tabel ada. Database kosong -> buat skema + data demo; tabel modul baru -> migrasi. */
     private static function ensureSchema(PDO $pdo): void
     {
-        $exists = $pdo->query("SHOW TABLES LIKE 'customer_interactions'")->fetchColumn();
-        if ($exists) return;
+        if (!$pdo->query("SELECT to_regclass('public.users')")->fetchColumn()) {
+            // Instalasi pertama: baris DROP dibuang agar tabel lain yang mungkin sudah ada tidak ikut terhapus.
+            $sql = preg_replace('/^DROP TABLE[^\n]*\n/m', '', (string)file_get_contents(BASE_PATH.'/database/buket_erp_full.sql'));
+            try { $pdo->exec($sql); }
+            catch (PDOException $e) { self::fail('Gagal membuat tabel otomatis. Jalankan database/buket_erp_full.sql secara manual di Supabase → SQL Editor.', $e->getMessage()); }
+        }
+        if ($pdo->query("SELECT to_regclass('public.customer_interactions')")->fetchColumn()) return;
         foreach (glob(BASE_PATH.'/database/migrations/*.sql') ?: [] as $file) {
             $pdo->exec((string)file_get_contents($file));
         }

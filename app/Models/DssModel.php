@@ -17,7 +17,7 @@ final class DssModel
         $rows = query_all($pdo, "SELECT p.id,p.sku,p.name,p.sale_price,
             COALESCE((SELECT SUM(pb.quantity*m.purchase_price) FROM product_bom pb JOIN materials m ON m.id=pb.material_id WHERE pb.product_id=p.id),0) AS bom_cost,
             (SELECT COUNT(*) FROM product_bom pb WHERE pb.product_id=p.id) AS bom_lines,
-            COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.order_status NOT IN ('cancelled','pending_payment') AND o.created_at >= NOW() - INTERVAL 90 DAY),0) AS sold_90d
+            COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.product_id=p.id AND o.order_status NOT IN ('cancelled','pending_payment') AND o.created_at >= NOW() - INTERVAL '90 days'),0) AS sold_90d
             FROM products p WHERE p.is_active=1 ORDER BY p.name");
         foreach ($rows as &$r) $r += self::priceDecision((float)$r['sale_price'], (float)$r['bom_cost'], (int)$r['bom_lines'], (float)$r['sold_90d']);
         unset($r);

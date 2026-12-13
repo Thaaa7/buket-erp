@@ -44,7 +44,7 @@ final class CrmModel
             COUNT(o.id) AS frequency,
             COALESCE(SUM(o.total_amount),0) AS monetary,
             MAX(o.created_at) AS last_order,
-            TIMESTAMPDIFF(DAY,MAX(o.created_at),NOW()) AS recency_days,
+            FLOOR(EXTRACT(EPOCH FROM (LOCALTIMESTAMP-MAX(o.created_at)))/86400)::int AS recency_days,
             (SELECT COUNT(*) FROM customer_interactions ci WHERE ci.customer_id=c.id AND ci.status='open') AS open_followups
             FROM customers c
             LEFT JOIN orders o ON o.customer_id=c.id AND o.order_status NOT IN ('cancelled','pending_payment')
@@ -66,7 +66,7 @@ final class CrmModel
     {
         $customer = query_one($pdo, 'SELECT * FROM customers WHERE id=?', [$customerId]);
         if (!$customer) return null;
-        $customer['orders'] = query_all($pdo, "SELECT o.id,o.order_number,o.order_type,o.order_status,o.payment_status,o.total_amount,o.created_at,GROUP_CONCAT(oi.item_name SEPARATOR ', ') AS items FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.customer_id=? GROUP BY o.id ORDER BY o.created_at DESC LIMIT 20", [$customerId]);
+        $customer['orders'] = query_all($pdo, "SELECT o.id,o.order_number,o.order_type,o.order_status,o.payment_status,o.total_amount,o.created_at,STRING_AGG(oi.item_name, ', ') AS items FROM orders o JOIN order_items oi ON oi.order_id=o.id WHERE o.customer_id=? GROUP BY o.id ORDER BY o.created_at DESC LIMIT 20", [$customerId]);
         $customer['interactions'] = query_all($pdo, 'SELECT ci.*,u.name AS user_name FROM customer_interactions ci JOIN users u ON u.id=ci.user_id WHERE ci.customer_id=? ORDER BY ci.created_at DESC LIMIT 20', [$customerId]);
         $customer['favorites'] = query_all($pdo, "SELECT m.name,SUM(x.qty) AS qty FROM (
                 SELECT pb.material_id,pb.quantity*oi.quantity AS qty FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN product_bom pb ON pb.product_id=oi.product_id WHERE o.customer_id=? AND o.order_type='catalog' AND o.order_status<>'cancelled'

@@ -16,21 +16,26 @@ if ($command !== 'serve') {
 }
 
 $options = ['host' => '127.0.0.1', 'port' => '8000'];
+$portGiven = false;
 for ($i = 1; $i < count($args); $i++) {
     if (preg_match('/^--(host|port)=(.+)$/', $args[$i], $m)) $options[$m[1]] = $m[2];
     elseif (preg_match('/^--(host|port)$/', $args[$i], $m) && isset($args[$i + 1])) $options[$m[1]] = $args[++$i];
+    else continue;
+    if ($m[1] === 'port') $portGiven = true;
 }
 $host = $options['host'];
 $port = (int)$options['port'];
 if ($port < 1 || $port > 65535) { fwrite(STDERR, "Port tidak valid: {$options['port']}\n"); exit(1); }
 
-// Seperti Laravel: jika port sudah dipakai, coba port berikutnya.
 $checkHost = $host === '0.0.0.0' ? '127.0.0.1' : $host;
-for ($tries = 0; $tries < 10; $tries++, $port++) {
-    $socket = @fsockopen($checkHost, $port, $errno, $errstr, 0.2);
-    if (!$socket) break;
-    fclose($socket);
+$inUse = function (int $p) use ($checkHost): bool { $s = @fsockopen($checkHost, $p, $errno, $errstr, 0.2); if ($s) fclose($s); return (bool)$s; };
+if ($portGiven && $inUse($port)) {
+    // Port yang diminta jangan diganti diam-diam: ngrok/link lain bisa malah mengarah ke aplikasi lain.
+    fwrite(STDERR, "Port {$port} sudah dipakai aplikasi lain. Tutup aplikasi itu atau pakai --port lain.\n");
+    exit(1);
 }
+// Tanpa --port: seperti Laravel, cari port kosong berikutnya.
+for ($tries = 0; !$portGiven && $tries < 10 && $inUse($port); $tries++) $port++;
 
 echo "\n  Buket ERP berjalan di http://{$host}:{$port}\n  Tekan Ctrl+C untuk berhenti.\n\n";
 $base = __DIR__;

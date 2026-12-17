@@ -42,7 +42,7 @@ final class InventoryModel
             $r = query_one($pdo,"SELECT COALESCE(SUM(quantity),0) AS reserved FROM stock_reservations WHERE material_id=? AND status='active'",[$materialId]);
             $available = (float)$mat['physical_stock'] - (float)$r['reserved'];
             if ($available + 0.0001 < $needed) {
-                throw new RuntimeException('Stok '.$mat['name'].' tidak cukup saat verifikasi. Tersedia '.qty(max(0,$available)).', dibutuhkan '.qty($needed).'. Tolak pembayaran dan tinjau pesanan ini.');
+                throw new RuntimeException('Stok '.$mat['name'].' tidak cukup. Tersedia '.qty(max(0,$available)).', dibutuhkan '.qty($needed).'.');
             }
         }
         foreach($needs as $materialId=>$needed) {
